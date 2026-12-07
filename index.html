@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>QR Transfer — fichiers par QR codes animés</title>
+<title>SmileTransfer — file transfer via animated QR codes</title>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 <style>
@@ -69,98 +69,98 @@
 <body>
 <div class="wrap">
   <header>
-    <h1>QR Transfer</h1>
-    <p>Transfère un fichier d'un écran vers une webcam, sans réseau. Idéal pour une machine isolée.</p>
+    <h1>SmileTransfer</h1>
+    <p>Transfer a file from one screen to a webcam, with no network. Ideal for an isolated machine.</p>
   </header>
 
   <div class="tabs">
-    <button class="tab active" id="tabSend">Envoyer</button>
-    <button class="tab" id="tabRecv">Recevoir</button>
+    <button class="tab active" id="tabSend">Send</button>
+    <button class="tab" id="tabRecv">Receive</button>
   </div>
 
-  <!-- ENVOYER -->
+  <!-- SEND -->
   <section class="panel" id="sendPanel">
     <div class="ctrl">
-      <label>Fichier à envoyer (un .zip si c'est un dossier de skill)</label>
+      <label>File to send (zip it first if it's a skill folder)</label>
       <input type="file" id="file">
-      <p class="meta" id="fileMeta">Aucun fichier sélectionné.</p>
+      <p class="meta" id="fileMeta">No file selected.</p>
     </div>
     <div class="row">
       <div class="ctrl">
-        <label>Taille des paquets — <span class="val" id="chunkVal">350</span> octets</label>
+        <label>Packet size — <span class="val" id="chunkVal">350</span> bytes</label>
         <input type="range" id="chunk" min="150" max="900" step="50" value="350">
       </div>
       <div class="ctrl">
-        <label>Vitesse — <span class="val" id="fpsVal">5</span> img/s</label>
+        <label>Speed — <span class="val" id="fpsVal">5</span> fps</label>
         <input type="range" id="fps" min="2" max="12" step="1" value="5">
       </div>
       <div class="ctrl">
-        <label>Correction d'erreur</label>
+        <label>Error correction</label>
         <select id="ecc">
-          <option value="L">L — rapide, moins robuste</option>
-          <option value="M" selected>M — équilibré</option>
-          <option value="Q">Q — robuste</option>
-          <option value="H">H — très robuste</option>
+          <option value="L">L — fast, less robust</option>
+          <option value="M" selected>M — balanced</option>
+          <option value="Q">Q — robust</option>
+          <option value="H">H — very robust</option>
         </select>
       </div>
     </div>
     <div class="row" style="align-items:center">
-      <button class="primary" id="startSend" disabled>Démarrer l'émission</button>
-      <button class="ghost" id="stopSend" disabled>Arrêter</button>
-      <button class="ghost" id="fsBtn" disabled>Plein écran</button>
+      <button class="primary" id="startSend" disabled>Start broadcast</button>
+      <button class="ghost" id="stopSend" disabled>Stop</button>
+      <button class="ghost" id="fsBtn" disabled>Fullscreen</button>
     </div>
     <div class="qrbox">
       <canvas id="qrcanvas" width="440" height="440"></canvas>
       <div class="frameinfo" id="frameInfo"></div>
     </div>
-    <p class="tip">Place cette fenêtre face à la webcam de l'autre machine. Mets la fenêtre
-    de réception en vis-à-vis et laisse tourner : l'émission boucle jusqu'à ce que tout soit reçu.</p>
+    <p class="tip">Point this window at the other machine's webcam. Put the receiving window facing it
+    and let it run: the broadcast loops until everything has been received.</p>
   </section>
 
-  <!-- RECEVOIR -->
+  <!-- RECEIVE -->
   <section class="panel hidden" id="recvPanel">
     <div class="row" style="align-items:center">
-      <button class="primary" id="startRecv">Activer la caméra</button>
-      <button class="ghost" id="stopRecv" disabled>Stopper</button>
+      <button class="primary" id="startRecv">Start camera</button>
+      <button class="ghost" id="stopRecv" disabled>Stop</button>
       <div class="ctrl" style="flex:2">
-        <label>Caméra</label>
-        <select id="camSel"><option>— par défaut —</option></select>
+        <label>Camera</label>
+        <select id="camSel"><option value="">— default —</option></select>
       </div>
     </div>
     <div id="scanwrap">
       <video id="video" playsinline muted></video>
       <div style="width:100%;max-width:440px">
-        <div class="meta" id="recvMeta">En attente d'un flux QR…</div>
+        <div class="meta" id="recvMeta">Waiting for a QR stream…</div>
         <div class="bar"><i id="progBar"></i></div>
         <div class="grid" id="grid"></div>
       </div>
     </div>
-    <div class="status info" id="recvStatus">La caméra nécessite un contexte sécurisé (https ou localhost).</div>
+    <div class="status info" id="recvStatus">The camera requires a secure context (https or localhost).</div>
     <a id="dl" class="dl" style="display:none"></a>
     <canvas id="scancanvas" class="hidden"></canvas>
   </section>
 
   <p class="tip">
-    <strong>Astuce webcam :</strong> ouvre cette page via <code>http://localhost</code> sur la machine qui reçoit
-    (ex. depuis le dossier : <code>python3 -m http.server 8000</code> puis <code>http://localhost:8000/qr-transfer.html</code>).
-    Un simple double-clic en <code>file://</code> bloque l'accès caméra sur Chrome. L'onglet « Envoyer » marche partout.
+    <strong>Webcam tip:</strong> open this page via <code>http://localhost</code> on the receiving machine
+    (e.g. from the folder: <code>python3 -m http.server 8000</code> then <code>http://localhost:8000/</code>).
+    A plain <code>file://</code> double-click blocks camera access in Chrome. The Send tab works everywhere.
   </p>
 </div>
 
-<div class="fs" id="fs"><button class="ghost" id="fsClose">Fermer</button><canvas id="qrcanvasFs"></canvas></div>
+<div class="fs" id="fs"><button class="ghost" id="fsClose">Close</button><canvas id="qrcanvasFs"></canvas></div>
 
 <script>
 "use strict";
-/* ---------- utilitaires ---------- */
+/* ---------- helpers ---------- */
 const CRC_TABLE=(()=>{let c,t=new Uint32Array(256);for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
 function crc32(bytes){let c=0xFFFFFFFF;for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
 function crcHex(bytes){return crc32(bytes).toString(16).padStart(8,"0");}
 function b64enc(bytes){let s="";const CH=0x8000;for(let i=0;i<bytes.length;i+=CH){s+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));}return btoa(s);}
 function b64dec(str){const bin=atob(str);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
-function fmtBytes(n){if(n<1024)return n+" o";if(n<1048576)return (n/1024).toFixed(1)+" Ko";return (n/1048576).toFixed(2)+" Mo";}
+function fmtBytes(n){if(n<1024)return n+" B";if(n<1048576)return (n/1024).toFixed(1)+" KB";return (n/1048576).toFixed(2)+" MB";}
 const $=id=>document.getElementById(id);
 
-/* ---------- onglets ---------- */
+/* ---------- tabs ---------- */
 $("tabSend").onclick=()=>switchTab(true);
 $("tabRecv").onclick=()=>switchTab(false);
 function switchTab(send){
@@ -170,7 +170,7 @@ function switchTab(send){
   $("recvPanel").classList.toggle("hidden",send);
 }
 
-/* ================= ENVOYER ================= */
+/* ================= SEND ================= */
 let fileBytes=null, fileName="", frames=[], sendTimer=null, framePtr=0;
 const HEADER_EVERY=8;
 
@@ -179,7 +179,7 @@ $("fps").oninput=e=>{$("fpsVal").textContent=e.target.value; if(sendTimer) resta
 
 $("file").onchange=async e=>{
   const f=e.target.files[0];
-  if(!f){fileBytes=null;$("startSend").disabled=true;$("fileMeta").textContent="Aucun fichier sélectionné.";return;}
+  if(!f){fileBytes=null;$("startSend").disabled=true;$("fileMeta").textContent="No file selected.";return;}
   fileName=f.name;
   fileBytes=new Uint8Array(await f.arrayBuffer());
   $("fileMeta").textContent=`${fileName} — ${fmtBytes(fileBytes.length)}`;
@@ -228,8 +228,8 @@ function tick(){
   const ecc=$("ecc").value;
   const text=frames[framePtr%frames.length];
   try{ drawQR($("qrcanvas"),text,ecc); if($("fs").classList.contains("show")) drawQR($("qrcanvasFs"),text,ecc); }
-  catch(err){ clearInterval(sendTimer); $("frameInfo").textContent="Paquet trop gros pour un QR — réduis la taille des paquets."; return; }
-  $("frameInfo").textContent=`image ${framePtr%frames.length+1} / ${frames.length}  ·  boucle en continu`;
+  catch(err){ clearInterval(sendTimer); $("frameInfo").textContent="Packet too large for a QR — reduce the packet size."; return; }
+  $("frameInfo").textContent=`frame ${framePtr%frames.length+1} / ${frames.length}  ·  looping continuously`;
   framePtr++;
 }
 
@@ -243,12 +243,12 @@ $("startSend").onclick=()=>{
 $("stopSend").onclick=()=>{
   clearInterval(sendTimer); sendTimer=null;
   $("stopSend").disabled=true; $("startSend").disabled=false;
-  $("frameInfo").textContent="Émission arrêtée.";
+  $("frameInfo").textContent="Broadcast stopped.";
 };
 $("fsBtn").onclick=()=>{$("fs").classList.add("show");};
 $("fsClose").onclick=()=>{$("fs").classList.remove("show");};
 
-/* ================= RECEVOIR ================= */
+/* ================= RECEIVE ================= */
 let stream=null, rafId=null, rx=null;
 const video=$("video"), scanCanvas=$("scancanvas"), sctx=scanCanvas.getContext("2d",{willReadFrequently:true});
 
@@ -260,30 +260,30 @@ async function listCams(){
   try{
     const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");
     const sel=$("camSel"); sel.innerHTML="";
-    devs.forEach((d,i)=>{const o=document.createElement("option");o.value=d.deviceId;o.textContent=d.label||("Caméra "+(i+1));sel.appendChild(o);});
+    devs.forEach((d,i)=>{const o=document.createElement("option");o.value=d.deviceId;o.textContent=d.label||("Camera "+(i+1));sel.appendChild(o);});
   }catch(e){}
 }
 
 $("startRecv").onclick=async()=>{
   try{
     const cam=$("camSel").value;
-    const constraints={video: cam && cam!=="— par défaut —" ? {deviceId:{exact:cam}} : {facingMode:"environment"}};
+    const constraints={video: cam ? {deviceId:{exact:cam}} : {facingMode:"environment"}};
     stream=await navigator.mediaDevices.getUserMedia(constraints);
     video.srcObject=stream; await video.play();
     await listCams();
     $("startRecv").disabled=true; $("stopRecv").disabled=false;
-    setStatus("Caméra active — présente le flux QR de l'autre écran.","info");
+    setStatus("Camera active — present the QR stream from the other screen.","info");
     resetRx();
     scanLoop();
   }catch(e){
-    setStatus("Impossible d'ouvrir la caméra : "+e.message+" — ouvre la page en https ou localhost, et autorise la caméra.","err");
+    setStatus("Couldn't open the camera: "+e.message+" — open the page over https or localhost, and allow the camera.","err");
   }
 };
 $("stopRecv").onclick=()=>{
   if(rafId) cancelAnimationFrame(rafId);
   if(stream) stream.getTracks().forEach(t=>t.stop());
   stream=null; $("startRecv").disabled=false; $("stopRecv").disabled=true;
-  setStatus("Caméra stoppée.","info");
+  setStatus("Camera stopped.","info");
 };
 $("camSel").onchange=()=>{ if(stream){ $("stopRecv").onclick(); $("startRecv").onclick(); } };
 
@@ -304,12 +304,12 @@ function handleFrame(text){
   if(text.startsWith("QRX1H|")){
     const p=text.split("|"); // H sid n total crc nameB64
     const sid=p[1], n=parseInt(p[2],10), total=parseInt(p[3],10), crc=p[4];
-    let name="fichier"; try{ name=new TextDecoder().decode(b64dec(p[5])); }catch(e){}
+    let name="file"; try{ name=new TextDecoder().decode(b64dec(p[5])); }catch(e){}
     if(!rx||rx.sid!==sid){
       rx={sid,n,total,crc,name,chunks:new Array(n),got:0,done:false};
       const g=$("grid"); g.innerHTML="";
       for(let i=0;i<n;i++){const c=document.createElement("div");c.className="cell";c.id="c"+i;g.appendChild(c);}
-      setStatus(`Réception de « ${name} » (${fmtBytes(total)}, ${n} paquets)…`,"info");
+      setStatus(`Receiving "${name}" (${fmtBytes(total)}, ${n} packets)…`,"info");
     }
   } else if(text.startsWith("QRX1D|")){
     if(!rx) return;
@@ -321,7 +321,7 @@ function handleFrame(text){
     rx.got++;
     const cell=$("c"+idx); if(cell) cell.classList.add("got");
     $("progBar").style.width=(100*rx.got/rx.n)+"%";
-    $("recvMeta").textContent=`« ${rx.name} » — ${rx.got}/${rx.n} paquets`;
+    $("recvMeta").textContent=`"${rx.name}" — ${rx.got}/${rx.n} packets`;
     if(rx.got===rx.n&&!rx.done) finish();
   }
 }
@@ -335,14 +335,14 @@ function finish(){
   const blob=new Blob([out]);
   const url=URL.createObjectURL(blob);
   const a=$("dl");
-  a.href=url; a.download=rx.name; a.textContent="⬇ Télécharger "+rx.name; a.style.display="inline-block";
+  a.href=url; a.download=rx.name; a.textContent="⬇ Download "+rx.name; a.style.display="inline-block";
   a.click();
-  if(ok) setStatus(`« ${rx.name} » reçu et vérifié (CRC OK). Téléchargement lancé.`,"ok");
-  else   setStatus(`« ${rx.name} » reconstitué mais le CRC ne correspond pas — relance pour vérifier.`,"err");
+  if(ok) setStatus(`"${rx.name}" received and verified (CRC OK). Download started.`,"ok");
+  else   setStatus(`"${rx.name}" reconstructed but the CRC doesn't match — rerun to verify.`,"err");
 }
 
 if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-  setStatus("Ce navigateur n'expose pas de caméra ici (contexte non sécurisé ?).","err");
+  setStatus("This browser doesn't expose a camera here (insecure context?).","err");
 }
 </script>
 </body>

@@ -1,73 +1,72 @@
 # SmileTransfer
 
-Transfert de fichiers d'un écran vers une webcam, par **QR codes animés**, **sans aucun réseau**.
+Transfer files from one screen to a webcam, via **animated QR codes**, with **no network at all**.
 
-Une page HTML autonome, une seule dépendance à des CDN publics, zéro backend. Pensée pour les
-cas où deux machines ne peuvent pas se parler directement : poste isolé, air gap, VPN qui coupe
-le réseau local, clé USB interdite. Le fichier traverse l'espace sous forme de lumière, d'un
-écran vers une caméra.
+A single self-contained HTML page, only public CDN dependencies, zero backend. Built for the
+cases where two machines can't talk to each other directly: an isolated workstation, an air gap,
+a VPN that cuts off the local network, USB sticks disallowed. The file crosses the gap as light,
+from a screen to a camera.
 
-## Utilisation
+**Live:** https://artenl.github.io/SmileTransfer/
 
-Ouvre `index.html` dans un navigateur récent.
+## Usage
 
-- **Onglet « Envoyer »** — choisis un fichier, règle les paramètres, *Démarrer l'émission*.
-  La page affiche une boucle de QR codes qui défilent. Bouton *Plein écran* pour un code bien lisible.
-  Cet onglet marche partout, y compris en `file://`.
-- **Onglet « Recevoir »** — *Activer la caméra*, puis mets-la face à l'écran émetteur. La grille
-  se remplit au fur et à mesure ; dès que tout est reçu, l'intégrité est vérifiée (CRC32) et le
-  téléchargement se déclenche.
+Open `index.html` in a recent browser (or use the live link above).
 
-### La caméra exige un contexte sécurisé
+- **Send tab** — pick a file, adjust the settings, *Start broadcast*. The page shows a loop of
+  QR codes cycling through. Use *Fullscreen* for a clearly readable code. This tab works
+  everywhere, including over `file://`.
+- **Receive tab** — *Start camera*, then point it at the sending screen. The grid fills up as
+  packets arrive; once everything is in, integrity is checked (CRC32) and the download fires.
 
-Un navigateur ne donne accès à la webcam qu'en **HTTPS** ou sur **localhost**. Un simple
-double-clic en `file://` bloque donc l'onglet « Recevoir ». Deux solutions :
+### The camera needs a secure context
+
+A browser only grants webcam access over **HTTPS** or on **localhost**. A plain `file://`
+double-click therefore blocks the Receive tab. Two options:
 
 ```bash
-# Depuis le dossier de la page :
+# From the page's folder:
 python3 -m http.server 8000
-# puis ouvre http://localhost:8000/
+# then open http://localhost:8000/
 ```
 
-ou bien héberge la page en HTTPS (voir GitHub Pages ci-dessous), ce qui règle le problème
-définitivement.
+or serve the page over HTTPS (GitHub Pages above), which fixes it for good.
 
-## Paramètres
+## Settings
 
-| Réglage | Effet |
+| Setting | Effect |
 |---|---|
-| Taille des paquets | Plus petit = QR moins denses, plus faciles à lire, mais plus de frames |
-| Vitesse | Images par seconde de la boucle |
-| Correction d'erreur | L / M / Q / H — monter vers H si l'éclairage ou l'angle sont mauvais |
+| Packet size | Smaller = less dense QRs, easier to read, but more frames |
+| Speed | Frames per second of the loop |
+| Error correction | L / M / Q / H — raise toward H when lighting or angle are poor |
 
-Si la lecture accroche : baisse la taille des paquets ou la vitesse, monte la correction d'erreur,
-et éloigne un peu la caméra (souvent plus net à 30–40 cm qu'collée à l'écran).
+If scanning struggles: lower the packet size or speed, raise the error correction, and back the
+camera off a little (often sharper at 30–40 cm than pressed against the screen).
 
-## Protocole
+## Protocol
 
-Chaque QR code porte une ligne de texte ASCII, séparée par des `|`. Deux types de trames :
+Each QR code carries one line of ASCII text, fields separated by `|`. Two frame types:
 
 ```
-En-tête :  QRX1H | <sid> | <nbPaquets> | <tailleTotale> | <crc32hex> | <nomFichierBase64>
-Données :  QRX1D | <sid> | <index>     | <donnéesBase64>
+Header:  QRX1H | <sid> | <numPackets> | <totalSize> | <crc32hex> | <fileNameBase64>
+Data:    QRX1D | <sid> | <index>      | <dataBase64>
 ```
 
-- `sid` — identifiant de session (4 caractères), pour ne pas mélanger deux transferts.
-- L'émetteur **boucle** en continu sur l'ensemble des trames et réinjecte l'en-tête
-  régulièrement, donc le récepteur rattrape les paquets manqués aux tours suivants.
-- Le récepteur reconstitue le fichier dès qu'il a tous les index, puis vérifie le CRC32.
+- `sid` — session id (4 chars), so two transfers don't get mixed up.
+- The sender **loops** continuously over the whole frame set and re-injects the header
+  regularly, so the receiver catches any missed packets on later passes.
+- The receiver reassembles the file once it has every index, then verifies the CRC32.
 
-## Débit et limites
+## Throughput and limits
 
-C'est de l'optique à basse densité : compte quelques Ko à quelques dizaines de Ko utilement
-(texte, config, un skill zippé). Pour des gros fichiers, un transfert réseau classique reste des
-ordres de grandeur plus rapide — SmileTransfer n'a d'intérêt que quand aucun canal numérique
-n'existe entre les deux machines.
+This is low-density optics: count on a few KB to a few tens of KB usefully (text, config, a
+zipped skill). For large files a normal network transfer is orders of magnitude faster —
+SmileTransfer only earns its keep when no digital channel exists between the two machines.
 
-## Dépendances
+## Dependencies
 
-- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) — génération des QR
-- [jsQR](https://github.com/cozmo/jsQR) — lecture des QR depuis le flux webcam
+- [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) — QR generation
+- [jsQR](https://github.com/cozmo/jsQR) — reading QRs from the webcam feed
 
-Chargées depuis jsDelivr. Pour un usage hors ligne total, télécharge ces deux fichiers à côté
-de `index.html` et adapte les deux balises `<script>`.
+Loaded from jsDelivr. For fully offline use, download those two files next to `index.html` and
+point the two `<script>` tags at them.
