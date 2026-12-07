@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QR Transfer — fichiers par QR codes animés</title>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<style>
+  :root{
+    --bg:#0e1013; --panel:#171a1f; --panel2:#1e2229; --line:#2a2f38;
+    --fg:#e8eaed; --mut:#8b93a1; --acc:#6ea8fe; --ok:#51cf87; --warn:#ffa94d; --err:#ff6b6b;
+    --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    line-height:1.5;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:860px;margin:0 auto;padding:28px 20px 60px}
+  header h1{font-size:19px;font-weight:600;margin:0 0 2px;letter-spacing:.2px}
+  header p{margin:0;color:var(--mut);font-size:13px}
+  .tabs{display:flex;gap:6px;margin:22px 0 18px;background:var(--panel);
+    padding:5px;border-radius:12px;border:1px solid var(--line);width:fit-content}
+  .tab{appearance:none;border:0;background:transparent;color:var(--mut);
+    font-size:14px;font-weight:500;padding:9px 20px;border-radius:8px;cursor:pointer;transition:.15s}
+  .tab.active{background:var(--panel2);color:var(--fg);box-shadow:0 1px 0 rgba(0,0,0,.3)}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+  .hidden{display:none}
+  label{display:block;font-size:12px;color:var(--mut);margin:0 0 6px;font-weight:500}
+  .row{display:flex;gap:18px;flex-wrap:wrap}
+  .ctrl{flex:1;min-width:150px;margin-bottom:16px}
+  input[type=file]{width:100%;font-size:13px;color:var(--fg)}
+  input[type=range]{width:100%;accent-color:var(--acc)}
+  select{width:100%;background:var(--panel2);color:var(--fg);border:1px solid var(--line);
+    border-radius:8px;padding:8px;font-size:13px}
+  .val{font-family:var(--mono);font-size:12px;color:var(--acc)}
+  button.primary{appearance:none;border:0;border-radius:9px;background:var(--acc);color:#0a0d12;
+    font-size:14px;font-weight:600;padding:11px 20px;cursor:pointer;transition:.15s}
+  button.primary:hover{filter:brightness(1.08)}
+  button.primary:disabled{opacity:.4;cursor:not-allowed}
+  button.ghost{appearance:none;background:var(--panel2);color:var(--fg);border:1px solid var(--line);
+    border-radius:9px;font-size:13px;padding:10px 16px;cursor:pointer}
+  button.ghost:hover{border-color:var(--acc)}
+  .meta{font-family:var(--mono);font-size:12px;color:var(--mut);margin:4px 0 0}
+  .qrbox{display:flex;flex-direction:column;align-items:center;gap:14px;margin-top:20px}
+  #qrcanvas,#qrcanvasFs{image-rendering:pixelated;background:#fff;border-radius:8px;
+    width:min(70vw,440px);height:auto}
+  .frameinfo{font-family:var(--mono);font-size:12px;color:var(--mut)}
+  video{width:100%;max-width:440px;border-radius:10px;background:#000;transform:scaleX(1)}
+  #scanwrap{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .bar{height:8px;background:var(--panel2);border-radius:99px;overflow:hidden;margin:6px 0}
+  .bar>i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(14px,1fr));gap:3px;margin-top:12px}
+  .cell{aspect-ratio:1;border-radius:3px;background:var(--panel2)}
+  .cell.got{background:var(--ok)}
+  .status{font-size:13px;margin-top:14px;padding:11px 14px;border-radius:9px;border:1px solid var(--line)}
+  .status.ok{border-color:var(--ok);color:var(--ok);background:rgba(81,207,135,.08)}
+  .status.err{border-color:var(--err);color:var(--err);background:rgba(255,107,107,.08)}
+  .status.info{color:var(--mut)}
+  .tip{font-size:12.5px;color:var(--mut);margin-top:18px;padding-top:16px;border-top:1px solid var(--line)}
+  .tip code{font-family:var(--mono);background:var(--panel2);padding:1px 5px;border-radius:4px;color:var(--fg)}
+  .fs{position:fixed;inset:0;background:#fff;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:50}
+  .fs.show{display:flex}
+  .fs button{position:fixed;top:16px;right:16px}
+  #qrcanvasFs{width:min(92vmin,760px)}
+  a.dl{color:var(--acc)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>QR Transfer</h1>
+    <p>Transfère un fichier d'un écran vers une webcam, sans réseau. Idéal pour une machine isolée.</p>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" id="tabSend">Envoyer</button>
+    <button class="tab" id="tabRecv">Recevoir</button>
+  </div>
+
+  <!-- ENVOYER -->
+  <section class="panel" id="sendPanel">
+    <div class="ctrl">
+      <label>Fichier à envoyer (un .zip si c'est un dossier de skill)</label>
+      <input type="file" id="file">
+      <p class="meta" id="fileMeta">Aucun fichier sélectionné.</p>
+    </div>
+    <div class="row">
+      <div class="ctrl">
+        <label>Taille des paquets — <span class="val" id="chunkVal">350</span> octets</label>
+        <input type="range" id="chunk" min="150" max="900" step="50" value="350">
+      </div>
+      <div class="ctrl">
+        <label>Vitesse — <span class="val" id="fpsVal">5</span> img/s</label>
+        <input type="range" id="fps" min="2" max="12" step="1" value="5">
+      </div>
+      <div class="ctrl">
+        <label>Correction d'erreur</label>
+        <select id="ecc">
+          <option value="L">L — rapide, moins robuste</option>
+          <option value="M" selected>M — équilibré</option>
+          <option value="Q">Q — robuste</option>
+          <option value="H">H — très robuste</option>
+        </select>
+      </div>
+    </div>
+    <div class="row" style="align-items:center">
+      <button class="primary" id="startSend" disabled>Démarrer l'émission</button>
+      <button class="ghost" id="stopSend" disabled>Arrêter</button>
+      <button class="ghost" id="fsBtn" disabled>Plein écran</button>
+    </div>
+    <div class="qrbox">
+      <canvas id="qrcanvas" width="440" height="440"></canvas>
+      <div class="frameinfo" id="frameInfo"></div>
+    </div>
+    <p class="tip">Place cette fenêtre face à la webcam de l'autre machine. Mets la fenêtre
+    de réception en vis-à-vis et laisse tourner : l'émission boucle jusqu'à ce que tout soit reçu.</p>
+  </section>
+
+  <!-- RECEVOIR -->
+  <section class="panel hidden" id="recvPanel">
+    <div class="row" style="align-items:center">
+      <button class="primary" id="startRecv">Activer la caméra</button>
+      <button class="ghost" id="stopRecv" disabled>Stopper</button>
+      <div class="ctrl" style="flex:2">
+        <label>Caméra</label>
+        <select id="camSel"><option>— par défaut —</option></select>
+      </div>
+    </div>
+    <div id="scanwrap">
+      <video id="video" playsinline muted></video>
+      <div style="width:100%;max-width:440px">
+        <div class="meta" id="recvMeta">En attente d'un flux QR…</div>
+        <div class="bar"><i id="progBar"></i></div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+    <div class="status info" id="recvStatus">La caméra nécessite un contexte sécurisé (https ou localhost).</div>
+    <a id="dl" class="dl" style="display:none"></a>
+    <canvas id="scancanvas" class="hidden"></canvas>
+  </section>
+
+  <p class="tip">
+    <strong>Astuce webcam :</strong> ouvre cette page via <code>http://localhost</code> sur la machine qui reçoit
+    (ex. depuis le dossier : <code>python3 -m http.server 8000</code> puis <code>http://localhost:8000/qr-transfer.html</code>).
+    Un simple double-clic en <code>file://</code> bloque l'accès caméra sur Chrome. L'onglet « Envoyer » marche partout.
+  </p>
+</div>
+
+<div class="fs" id="fs"><button class="ghost" id="fsClose">Fermer</button><canvas id="qrcanvasFs"></canvas></div>
+
+<script>
+"use strict";
+/* ---------- utilitaires ---------- */
+const CRC_TABLE=(()=>{let c,t=new Uint32Array(256);for(let n=0;n<256;n++){c=n;for(let k=0;k<8;k++)c=(c&1)?(0xEDB88320^(c>>>1)):(c>>>1);t[n]=c>>>0;}return t;})();
+function crc32(bytes){let c=0xFFFFFFFF;for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&0xFF]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+function crcHex(bytes){return crc32(bytes).toString(16).padStart(8,"0");}
+function b64enc(bytes){let s="";const CH=0x8000;for(let i=0;i<bytes.length;i+=CH){s+=String.fromCharCode.apply(null,bytes.subarray(i,i+CH));}return btoa(s);}
+function b64dec(str){const bin=atob(str);const out=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)out[i]=bin.charCodeAt(i);return out;}
+function fmtBytes(n){if(n<1024)return n+" o";if(n<1048576)return (n/1024).toFixed(1)+" Ko";return (n/1048576).toFixed(2)+" Mo";}
+const $=id=>document.getElementById(id);
+
+/* ---------- onglets ---------- */
+$("tabSend").onclick=()=>switchTab(true);
+$("tabRecv").onclick=()=>switchTab(false);
+function switchTab(send){
+  $("tabSend").classList.toggle("active",send);
+  $("tabRecv").classList.toggle("active",!send);
+  $("sendPanel").classList.toggle("hidden",!send);
+  $("recvPanel").classList.toggle("hidden",send);
+}
+
+/* ================= ENVOYER ================= */
+let fileBytes=null, fileName="", frames=[], sendTimer=null, framePtr=0;
+const HEADER_EVERY=8;
+
+$("chunk").oninput=e=>{$("chunkVal").textContent=e.target.value;};
+$("fps").oninput=e=>{$("fpsVal").textContent=e.target.value; if(sendTimer) restartTimer();};
+
+$("file").onchange=async e=>{
+  const f=e.target.files[0];
+  if(!f){fileBytes=null;$("startSend").disabled=true;$("fileMeta").textContent="Aucun fichier sélectionné.";return;}
+  fileName=f.name;
+  fileBytes=new Uint8Array(await f.arrayBuffer());
+  $("fileMeta").textContent=`${fileName} — ${fmtBytes(fileBytes.length)}`;
+  $("startSend").disabled=false;
+};
+
+function buildFrames(){
+  const chunkRaw=parseInt($("chunk").value,10);
+  const sid=Math.random().toString(36).slice(2,7);
+  const n=Math.ceil(fileBytes.length/chunkRaw);
+  const nameB64=b64enc(new TextEncoder().encode(fileName));
+  const header=`QRX1H|${sid}|${n}|${fileBytes.length}|${crcHex(fileBytes)}|${nameB64}`;
+  const fr=[];
+  for(let i=0;i<n;i++){
+    if(i%HEADER_EVERY===0) fr.push(header);
+    const chunk=fileBytes.subarray(i*chunkRaw,(i+1)*chunkRaw);
+    fr.push(`QRX1D|${sid}|${i}|${b64enc(chunk)}`);
+  }
+  fr.push(header);
+  return {fr,n};
+}
+
+function drawQR(canvas,text,ecc){
+  const qr=qrcode(0,ecc);
+  qr.addData(text,"Byte");
+  qr.make();
+  const n=qr.getModuleCount(), margin=4, total=n+margin*2;
+  const scale=Math.max(2,Math.floor(900/total));
+  const px=total*scale;
+  canvas.width=px;canvas.height=px;
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,px,px);
+  ctx.fillStyle="#000";
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    if(qr.isDark(r,c)) ctx.fillRect((c+margin)*scale,(r+margin)*scale,scale,scale);
+  }
+}
+
+function restartTimer(){
+  clearInterval(sendTimer);
+  const fps=parseInt($("fps").value,10);
+  sendTimer=setInterval(tick,1000/fps);
+}
+
+function tick(){
+  const ecc=$("ecc").value;
+  const text=frames[framePtr%frames.length];
+  try{ drawQR($("qrcanvas"),text,ecc); if($("fs").classList.contains("show")) drawQR($("qrcanvasFs"),text,ecc); }
+  catch(err){ clearInterval(sendTimer); $("frameInfo").textContent="Paquet trop gros pour un QR — réduis la taille des paquets."; return; }
+  $("frameInfo").textContent=`image ${framePtr%frames.length+1} / ${frames.length}  ·  boucle en continu`;
+  framePtr++;
+}
+
+$("startSend").onclick=()=>{
+  if(!fileBytes) return;
+  const built=buildFrames();
+  frames=built.fr; framePtr=0;
+  $("stopSend").disabled=false; $("fsBtn").disabled=false; $("startSend").disabled=true;
+  tick(); restartTimer();
+};
+$("stopSend").onclick=()=>{
+  clearInterval(sendTimer); sendTimer=null;
+  $("stopSend").disabled=true; $("startSend").disabled=false;
+  $("frameInfo").textContent="Émission arrêtée.";
+};
+$("fsBtn").onclick=()=>{$("fs").classList.add("show");};
+$("fsClose").onclick=()=>{$("fs").classList.remove("show");};
+
+/* ================= RECEVOIR ================= */
+let stream=null, rafId=null, rx=null;
+const video=$("video"), scanCanvas=$("scancanvas"), sctx=scanCanvas.getContext("2d",{willReadFrequently:true});
+
+function resetRx(){ rx=null; $("grid").innerHTML=""; $("progBar").style.width="0"; $("dl").style.display="none"; }
+
+function setStatus(msg,cls){ const el=$("recvStatus"); el.textContent=msg; el.className="status "+(cls||"info"); }
+
+async function listCams(){
+  try{
+    const devs=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==="videoinput");
+    const sel=$("camSel"); sel.innerHTML="";
+    devs.forEach((d,i)=>{const o=document.createElement("option");o.value=d.deviceId;o.textContent=d.label||("Caméra "+(i+1));sel.appendChild(o);});
+  }catch(e){}
+}
+
+$("startRecv").onclick=async()=>{
+  try{
+    const cam=$("camSel").value;
+    const constraints={video: cam && cam!=="— par défaut —" ? {deviceId:{exact:cam}} : {facingMode:"environment"}};
+    stream=await navigator.mediaDevices.getUserMedia(constraints);
+    video.srcObject=stream; await video.play();
+    await listCams();
+    $("startRecv").disabled=true; $("stopRecv").disabled=false;
+    setStatus("Caméra active — présente le flux QR de l'autre écran.","info");
+    resetRx();
+    scanLoop();
+  }catch(e){
+    setStatus("Impossible d'ouvrir la caméra : "+e.message+" — ouvre la page en https ou localhost, et autorise la caméra.","err");
+  }
+};
+$("stopRecv").onclick=()=>{
+  if(rafId) cancelAnimationFrame(rafId);
+  if(stream) stream.getTracks().forEach(t=>t.stop());
+  stream=null; $("startRecv").disabled=false; $("stopRecv").disabled=true;
+  setStatus("Caméra stoppée.","info");
+};
+$("camSel").onchange=()=>{ if(stream){ $("stopRecv").onclick(); $("startRecv").onclick(); } };
+
+function scanLoop(){
+  rafId=requestAnimationFrame(scanLoop);
+  if(video.readyState!==video.HAVE_ENOUGH_DATA) return;
+  let w=video.videoWidth, h=video.videoHeight;
+  if(!w||!h) return;
+  const cap=720; if(w>cap){ h=Math.round(h*cap/w); w=cap; }
+  scanCanvas.width=w; scanCanvas.height=h;
+  sctx.drawImage(video,0,0,w,h);
+  const img=sctx.getImageData(0,0,w,h);
+  const code=jsQR(img.data,w,h,{inversionAttempts:"dontInvert"});
+  if(code&&code.data) handleFrame(code.data);
+}
+
+function handleFrame(text){
+  if(text.startsWith("QRX1H|")){
+    const p=text.split("|"); // H sid n total crc nameB64
+    const sid=p[1], n=parseInt(p[2],10), total=parseInt(p[3],10), crc=p[4];
+    let name="fichier"; try{ name=new TextDecoder().decode(b64dec(p[5])); }catch(e){}
+    if(!rx||rx.sid!==sid){
+      rx={sid,n,total,crc,name,chunks:new Array(n),got:0,done:false};
+      const g=$("grid"); g.innerHTML="";
+      for(let i=0;i<n;i++){const c=document.createElement("div");c.className="cell";c.id="c"+i;g.appendChild(c);}
+      setStatus(`Réception de « ${name} » (${fmtBytes(total)}, ${n} paquets)…`,"info");
+    }
+  } else if(text.startsWith("QRX1D|")){
+    if(!rx) return;
+    const p=text.split("|"); // D sid idx dataB64
+    if(p[1]!==rx.sid) return;
+    const idx=parseInt(p[2],10);
+    if(idx<0||idx>=rx.n||rx.chunks[idx]) return;
+    try{ rx.chunks[idx]=b64dec(p[3]); }catch(e){ return; }
+    rx.got++;
+    const cell=$("c"+idx); if(cell) cell.classList.add("got");
+    $("progBar").style.width=(100*rx.got/rx.n)+"%";
+    $("recvMeta").textContent=`« ${rx.name} » — ${rx.got}/${rx.n} paquets`;
+    if(rx.got===rx.n&&!rx.done) finish();
+  }
+}
+
+function finish(){
+  rx.done=true;
+  const out=new Uint8Array(rx.total);
+  let off=0;
+  for(let i=0;i<rx.n;i++){ out.set(rx.chunks[i],off); off+=rx.chunks[i].length; }
+  const ok=crcHex(out)===rx.crc;
+  const blob=new Blob([out]);
+  const url=URL.createObjectURL(blob);
+  const a=$("dl");
+  a.href=url; a.download=rx.name; a.textContent="⬇ Télécharger "+rx.name; a.style.display="inline-block";
+  a.click();
+  if(ok) setStatus(`« ${rx.name} » reçu et vérifié (CRC OK). Téléchargement lancé.`,"ok");
+  else   setStatus(`« ${rx.name} » reconstitué mais le CRC ne correspond pas — relance pour vérifier.`,"err");
+}
+
+if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  setStatus("Ce navigateur n'expose pas de caméra ici (contexte non sécurisé ?).","err");
+}
+</script>
+</body>
+</html>
